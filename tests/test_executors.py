@@ -116,8 +116,11 @@ class TestLocalExecutor:
 
     @pytest.mark.asyncio
     async def test_execute_records_seed_for_replay(self) -> None:
-        """The reproducibility record carries the seed, and replaying it reproduces counts."""
-        result = await LocalExecutor(LocalExecutorConfig(seed=123)).execute(bell_state(), shots=100)
+        """Editing the config after construction must not change the seed used for replay."""
+        config = LocalExecutorConfig(seed=123)
+        executor = LocalExecutor(config)
+        config.seed = 456
+        result = await executor.execute(bell_state(), shots=100)
 
         record = result.metadata["reproducibility"]
         assert record["record_version"] == 1
@@ -134,6 +137,24 @@ class TestLocalExecutor:
             bell_state(), shots=100
         )
         assert replay.counts == result.counts
+
+    @pytest.mark.asyncio
+    async def test_numpy_seed_is_json_serializable(self) -> None:
+        import numpy as np
+
+        config = LocalExecutorConfig(seed=np.int64(42))
+        assert type(config.seed) is int
+        result = await LocalExecutor(config).execute(bell_state(), shots=10)
+        record = result.metadata["reproducibility"]
+        assert type(record["seed"]) is int
+        assert json.loads(json.dumps(record))["seed"] == 42
+
+    def test_config_rejects_invalid_seeds(self) -> None:
+        import numpy as np
+
+        for seed in (True, False, np.bool_(True), -1, np.int64(-1), 1.5, "42"):
+            with pytest.raises(ValueError, match="'seed'"):
+                LocalExecutorConfig(seed=seed)
 
     @pytest.mark.asyncio
     async def test_execute_records_none_seed_when_unseeded(self) -> None:

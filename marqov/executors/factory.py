@@ -18,7 +18,6 @@ Example:
 
 from __future__ import annotations
 
-import numbers
 from collections.abc import Callable
 from typing import Any, ClassVar
 
@@ -612,15 +611,7 @@ class ExecutorFactory:
         Raises:
             ValueError: If ``seed`` is not a non-negative integer.
         """
-        seed = backend_config.get("seed")
-        if seed is not None:
-            if isinstance(seed, bool) or not isinstance(seed, numbers.Integral) or seed < 0:
-                raise ValueError(
-                    f"Local config key 'seed' must be a non-negative integer or None, "
-                    f"got {seed!r} ({type(seed).__name__})"
-                )
-            seed = int(seed)
-        return LocalExecutor(LocalExecutorConfig(seed=seed))
+        return LocalExecutor(LocalExecutorConfig(seed=backend_config.get("seed")))
 
     @classmethod
     def _create_lightning_executor(

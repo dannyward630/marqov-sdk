@@ -35,15 +35,30 @@ def _package_versions() -> dict[str, str | None]:
     return versions
 
 
+def _normalize_seed(seed: object) -> int | None:
+    """Return a JSON-compatible seed for the local generator."""
+    if seed is None:
+        return None
+    if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, numbers.Integral) or seed < 0:
+        raise ValueError(
+            f"Local config key 'seed' must be a non-negative integer or None, "
+            f"got {seed!r} ({type(seed).__name__})"
+        )
+    return int(seed)
+
+
 @dataclass
 class LocalExecutorConfig:
     """Configuration for local simulation.
 
     Attributes:
-        seed: Random seed for reproducibility. None for random results.
+        seed: Non-negative integer for reproducibility. None for random results.
     """
 
     seed: int | None = None
+
+    def __post_init__(self) -> None:
+        self.seed = _normalize_seed(self.seed)
 
 
 class LocalExecutor(BaseExecutor):
@@ -69,7 +84,9 @@ class LocalExecutor(BaseExecutor):
             config: Configuration options. Uses defaults if not provided.
         """
         self.config = config or LocalExecutorConfig()
-        self._rng = np.random.default_rng(self.config.seed)
+        # The config is mutable. Keep the seed that actually initialized this generator.
+        self._seed = _normalize_seed(self.config.seed)
+        self._rng = np.random.default_rng(self._seed)
 
     async def execute(
         self,
@@ -86,7 +103,7 @@ class LocalExecutor(BaseExecutor):
 
         Returns:
             ExecutionResult with measurement counts. ``metadata["reproducibility"]``
-            records the configured ``seed`` (None when unseeded), shots, package
+            records the construction-time ``seed`` (None when unseeded), shots, package
             versions (None for a package without distribution metadata), bit
             order and a counts hash. The executor draws from one
             generator seeded at construction, so the seed replays a run only as
@@ -123,7 +140,7 @@ class LocalExecutor(BaseExecutor):
                 "reproducibility": {
                     "record_version": 1,
                     "packages": dict(_package_versions()),
-                    "seed": self.config.seed,
+                    "seed": self._seed,
                     "rng_policy": "one generator seeded at construction; draws continue across calls",
                     "shots": shots,
                     "counts_sha256": hashlib.sha256(

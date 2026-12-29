@@ -7,6 +7,13 @@ release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `LocalExecutor` records the seed used to initialize its generator even if
+  the config changes later. `LocalExecutorConfig` now accepts the same seeds
+  as the factory and converts NumPy integers to plain integers so the
+  reproducibility record can be saved as JSON.
+
 ## [0.13.0] - 2026-12-10
 
 ### Upgrading
