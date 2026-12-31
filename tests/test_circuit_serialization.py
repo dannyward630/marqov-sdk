@@ -178,7 +178,7 @@ def test_numpy_numeric_parameters_json_roundtrip(dtype):
     np.testing.assert_allclose(
         original.simulate().tensor, restored.simulate().tensor, atol=1e-12, rtol=1e-12
     )
-    assert original._qf[1].params[0] is angle
+    assert type(original._qf[1].params[0]) is type(parameter)
 
 
 @pytest.mark.parametrize("dtype", [np.int32, np.int64, np.uint64])
@@ -192,7 +192,7 @@ def test_numpy_qubit_labels_json_roundtrip(dtype):
     assert all(type(q) is int for gate in data["gates"] for q in gate["qubits"])
     restored = Circuit.from_dict(json.loads(json.dumps(data)))
     np.testing.assert_array_equal(original.simulate().tensor, restored.simulate().tensor)
-    assert all(isinstance(q, dtype) for q in original._qf.qubits)
+    assert all(type(q) is int for q in original._qf.qubits)
 
 
 def test_numpy_integer_parameter_keeps_exact_value():

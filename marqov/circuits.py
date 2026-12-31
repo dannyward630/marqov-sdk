@@ -27,13 +27,22 @@ if TYPE_CHECKING:
     from pyquil import Program as PyQuilProgram
 
 
-def _json_numeric_scalar(value: Any) -> Any:
+def _normalize_numeric_scalar(value: Any) -> Any:
     """Unbox NumPy integers/floats without narrowing extended precision."""
     if isinstance(value, (np.integer, np.floating)):
         scalar = value.item()
         if type(scalar) in (int, float):
             return scalar
     return value
+
+
+def _normalize_qubit(qubit: int) -> int:
+    """Use plain indices for valid labels; leave invalid labels for width validation."""
+    if type(qubit) is int:
+        return qubit
+    if isinstance(qubit, Integral) and not isinstance(qubit, (bool, np.bool_)) and qubit >= 0:
+        return int(qubit)
+    return qubit
 
 
 def _require_distinct(*qubits: int) -> None:
@@ -102,7 +111,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.H(qubit)
+        self._qf += qf.H(_normalize_qubit(qubit))
         return self
 
     def x(self, qubit: int) -> Circuit:
@@ -114,7 +123,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.X(qubit)
+        self._qf += qf.X(_normalize_qubit(qubit))
         return self
 
     def y(self, qubit: int) -> Circuit:
@@ -126,7 +135,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.Y(qubit)
+        self._qf += qf.Y(_normalize_qubit(qubit))
         return self
 
     def z(self, qubit: int) -> Circuit:
@@ -138,7 +147,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.Z(qubit)
+        self._qf += qf.Z(_normalize_qubit(qubit))
         return self
 
     def s(self, qubit: int) -> Circuit:
@@ -150,7 +159,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.S(qubit)
+        self._qf += qf.S(_normalize_qubit(qubit))
         return self
 
     def t(self, qubit: int) -> Circuit:
@@ -162,7 +171,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.T(qubit)
+        self._qf += qf.T(_normalize_qubit(qubit))
         return self
 
     # Rotation gates
@@ -177,7 +186,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.Rx(angle, qubit)
+        self._qf += qf.Rx(_normalize_numeric_scalar(angle), _normalize_qubit(qubit))
         return self
 
     def ry(self, angle: float, qubit: int) -> Circuit:
@@ -190,7 +199,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.Ry(angle, qubit)
+        self._qf += qf.Ry(_normalize_numeric_scalar(angle), _normalize_qubit(qubit))
         return self
 
     def rz(self, angle: float, qubit: int) -> Circuit:
@@ -203,7 +212,7 @@ class Circuit:
         Returns:
             Self for method chaining.
         """
-        self._qf += qf.Rz(angle, qubit)
+        self._qf += qf.Rz(_normalize_numeric_scalar(angle), _normalize_qubit(qubit))
         return self
 
     # Two-qubit gates
@@ -219,7 +228,7 @@ class Circuit:
             Self for method chaining.
         """
         _require_distinct(control, target)
-        self._qf += qf.CNot(control, target)
+        self._qf += qf.CNot(_normalize_qubit(control), _normalize_qubit(target))
         return self
 
     def cx(self, control: int, target: int) -> Circuit:
@@ -245,7 +254,7 @@ class Circuit:
             Self for method chaining.
         """
         _require_distinct(control, target)
-        self._qf += qf.CZ(control, target)
+        self._qf += qf.CZ(_normalize_qubit(control), _normalize_qubit(target))
         return self
 
     def swap(self, qubit0: int, qubit1: int) -> Circuit:
@@ -259,7 +268,7 @@ class Circuit:
             Self for method chaining.
         """
         _require_distinct(qubit0, qubit1)
-        self._qf += qf.Swap(qubit0, qubit1)
+        self._qf += qf.Swap(_normalize_qubit(qubit0), _normalize_qubit(qubit1))
         return self
 
     # Three-qubit gates
@@ -279,7 +288,9 @@ class Circuit:
             Self for method chaining.
         """
         _require_distinct(control1, control2, target)
-        self._qf += qf.CCNot(control1, control2, target)
+        self._qf += qf.CCNot(
+            _normalize_qubit(control1), _normalize_qubit(control2), _normalize_qubit(target)
+        )
         return self
 
     def toffoli(self, control1: int, control2: int, target: int) -> Circuit:
@@ -310,7 +321,9 @@ class Circuit:
             Self for method chaining.
         """
         _require_distinct(control, target0, target1)
-        self._qf += qf.CSwap(control, target0, target1)
+        self._qf += qf.CSwap(
+            _normalize_qubit(control), _normalize_qubit(target0), _normalize_qubit(target1)
+        )
         return self
 
     def fredkin(self, control: int, target0: int, target1: int) -> Circuit:
@@ -960,7 +973,7 @@ class Circuit:
         # Identity: kept here, then dropped below the largest other index.
         if isinstance(gate, cirq.IdentityGate):
             for qubit in qubits:
-                circuit._qf += qf.I(qubit)
+                circuit._qf += qf.I(_normalize_qubit(qubit))
             return True
 
         # Single-qubit fixed gates.
@@ -975,7 +988,7 @@ class Circuit:
             (cirq.ZPowGate, "z", "rz"),
         ):
             if isinstance(gate, pow_cls):
-                exp = gate.exponent
+                exp = _normalize_numeric_scalar(gate.exponent)
                 if exp == 1:
                     getattr(circuit, full_method)(qubits[0])
                 elif isinstance(gate, cirq.ZPowGate) and exp == 0.5:
@@ -1072,7 +1085,7 @@ class Circuit:
             if isinstance(op.gate, cirq.MeasurementGate):
                 if index in terminal_measurement_indices:
                     # A measured qubit counts toward the width.
-                    circuit._declare_at_least(max(q.x for q in op.qubits) + 1)
+                    circuit._declare_at_least(max(_normalize_qubit(q.x) for q in op.qubits) + 1)
                     continue
                 raise ValueError(
                     f"Circuit.from_cirq() does not support mid-circuit measurement "
@@ -1540,9 +1553,9 @@ class Circuit:
         gates = []
         for op in self._qf._elements:
             gate_name = op.name
-            qubits = [_json_numeric_scalar(qubit) for qubit in op.qubits]
+            qubits = [_normalize_numeric_scalar(qubit) for qubit in op.qubits]
             params = (
-                [_json_numeric_scalar(param) for param in op.params]
+                [_normalize_numeric_scalar(param) for param in op.params]
                 if hasattr(op, "params") and op.params else []
             )
             gates.append({
@@ -1614,9 +1627,11 @@ class Circuit:
                 f"{len(qubits)} qubits and {len(params)} parameters"
             )
         # XX/YY/ZZ records already contain QuantumFlow's angle/pi value.
-        # Preserve parameters verbatim, including supported symbolic values.
         _require_distinct(*qubits)
-        self._qf += constructor(*params, *qubits)
+        self._qf += constructor(
+            *(_normalize_numeric_scalar(param) for param in params),
+            *(_normalize_qubit(qubit) for qubit in qubits),
+        )
 
     @classmethod
     def from_dict(cls, data: dict) -> Circuit:
@@ -1627,8 +1642,8 @@ class Circuit:
         width from an optional ``"num_qubits"`` key. Unknown gates
         raise rather than disappearing. In particular, UnitaryGate cannot be
         restored because its matrix is absent from the serialized record.
-        Parameters are preserved in memory; symbolic values are not converted
-        to floats or guaranteed to be JSON-serializable.
+        Supported NumPy numeric scalars are normalized to Python values.
+        Symbolic values keep their original type.
 
         Args:
             data: Dictionary from to_dict().

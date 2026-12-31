@@ -7,6 +7,13 @@ release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep integral qubit labels in numeric order in simulation and provider exports,
+  including NumPy integers and `IntEnum` values. Normalize NumPy float16, float32,
+  and float64 gate angles when recording gates so simulation agrees with a
+  dictionary round trip.
+
 ## [0.13.0] - 2026-12-10
 
 ### Upgrading
